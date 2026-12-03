@@ -1,0 +1,65 @@
+stages: [build, test, deploy]
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  MAVEN_CLI_OPTS: "--batch-mode --errors --no-transfer-progress"
+  MYSQL_DATABASE: habittracker
+  MYSQL_USER: habittracker
+  DB_URL: jdbc:mysql://db:3306/habittracker?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+  DB_USER: habittracker
+
+default:
+  image: maven:3.9-eclipse-temurin-21
+  cache:
+    key: maven-$CI_COMMIT_REF_SLUG
+    paths: [.m2/repository]
+
+build:
+  stage: build
+  script:
+    - mvn $MAVEN_CLI_OPTS -DskipTests compile
+
+test:
+  stage: test
+  script:
+    - mvn $MAVEN_CLI_OPTS verify
+    - |
+      awk -F, 'NR>1 {m+=$8; c+=$9} END {if (m+c>0) printf "Line coverage: %.1f%%\n", 100*c/(m+c); else exit 1}' target/site/jacoco/jacoco.csv
+  coverage: '/Line coverage: (\d+\.\d+)%/'
+  artifacts:
+    when: always
+    reports:
+      junit: target/surefire-reports/TEST-*.xml
+    paths: [target/site/jacoco/, target/habittracker.jar]
+    expire_in: 1 week
+
+deploy_review:
+  stage: deploy
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+  environment:
+    name: review
+  before_script:
+    - apk add --no-cache docker-cli-compose
+  script:
+    - docker compose up -d --build
+    - |
+      ready=0
+      for i in $(seq 1 40); do
+        if docker compose exec -T app wget -qO- http://localhost:8080/health >/dev/null; then
+          ready=1
+          break
+        fi
+        sleep 2
+      done
+      test "$ready" -eq 1
+    - docker compose exec -T app wget -qO- --post-data='' 'http://localhost:8080/events?habitId=ci-smoke&event=STARTED'
+    - docker compose exec -T app sh -c "wget -qO- 'http://localhost:8080/events?habitId=ci-smoke' | grep -q STARTED"
+    - docker compose logs app
+  after_script:
+    - docker compose down -v

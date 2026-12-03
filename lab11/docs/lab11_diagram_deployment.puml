@@ -1,0 +1,50 @@
+@startuml
+title Розгортання HabitTracker: робоче місце, GitLab CI/CD і review-середовище
+skinparam defaultFontName "DejaVu Sans"
+skinparam shadowing false
+skinparam nodeBackgroundColor #F5F9FF
+skinparam nodeBorderColor #2F6DB5
+skinparam artifactBackgroundColor #FFFDF4
+skinparam databaseBackgroundColor #E9F6E9
+
+node "Компʼютер студентки" as workstation <<device>> {
+  node "VS Code / ChatGPT" as ide <<executionEnvironment>> {
+    artifact "репозиторій: models/, src/,\nAGENTS.md, Dockerfile,\ndocker-compose.yml, .gitlab-ci.yml" as source
+  }
+}
+
+cloud "ChatGPT (OpenAI)" as chatgpt
+
+node "git.ztu.edu.ua" as gitlab <<server>> {
+  artifact "Git-репозиторій HabitTracker" as origin
+  artifact "Конвеєр CI/CD\n(build → test → deploy)" as pipeline
+  database "Container Registry\n(за наявності)" as registry
+}
+
+node "GitLab Runner" as runner <<device>> {
+  node "Docker executor" as executor <<executionEnvironment>> {
+    artifact "maven:3.9-eclipse-temurin-21\n(збирання, JUnit, JaCoCo)" as maven
+    artifact "docker:27 + dind\n(smoke test розгортання)" as dind
+  }
+}
+
+node "Review / staging" as staging <<device>> {
+  node "Docker Engine" as engine <<executionEnvironment>> {
+    node "контейнер app" as app <<container>> {
+      artifact "habittracker.jar\n(Java 21)" as jar
+    }
+    node "контейнер db" as db <<container>> {
+      database "MySQL 8\nсхема habittracker" as mysql
+    }
+  }
+}
+
+ide ..> chatgpt : запити агента / чату (HTTPS)
+source --> origin : git push (HTTPS / SSH)
+origin --> pipeline : запуск за комітом
+pipeline --> runner : jobs
+dind ..> registry : docker push (якщо доступний)
+dind --> app : docker compose up --build
+registry ..> app : docker pull
+jar --> mysql : JDBC, TCP 3306
+@enduml

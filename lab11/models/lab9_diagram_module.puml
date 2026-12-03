@@ -1,0 +1,32 @@
+@startuml
+!include <C4/C4_Component>
+title Модулі серверного застосунку HabitTracker
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+Container_Boundary(app, "Сервер застосунку (модульний моноліт)") {
+  Component(reminders, "Нагадування", "Java package", "Планує та надсилає нагадування\nCa=0, Ce=3, I=1.00")
+  Component(analytics, "Аналітика", "Java package", "Формує звіти за прогресом\nCa=0, Ce=3, I=1.00")
+  Component(progress, "Відстеження прогресу", "Java package", "Записи виконання та обчислення прогресу\nCa=1, Ce=3, I=0.75")
+  Component(habits, "Керування звичками", "Java package", "Створення, оновлення та життєвий цикл звички\nCa=2, Ce=3, I=0.60")
+  Component(categories, "Категорії", "Java package", "Групує звички за категоріями\nCa=1, Ce=1, I=0.50")
+  Component(users, "Облікові записи", "Java package", "Профіль, вхід і часовий пояс\nCa=4, Ce=0, I=0.00")
+  Component(shared, "Спільні типи", "Java package", "Ідентифікатори та спільні події\nCa=5, Ce=0, I=0.00")
+}
+
+Rel(habits, users, "IUserService")
+Rel(habits, categories, "ICategoryService")
+Rel(habits, shared, "Спільні типи")
+Rel(progress, habits, "IHabitService")
+Rel(progress, users, "Часовий пояс і власник")
+Rel(progress, shared, "Спільні типи")
+Rel(reminders, habits, "IHabitService")
+Rel(reminders, users, "IUserService")
+Rel(reminders, shared, "Спільні події")
+Rel(analytics, progress, "IProgressService")
+Rel(analytics, users, "IUserService")
+Rel(analytics, shared, "Спільні типи")
+Rel(categories, shared, "Спільні типи")
+
+SHOW_LEGEND()
+@enduml
