@@ -1,0 +1,26 @@
+@startuml
+!include <C4/C4_Container>
+title Діаграма контейнерів HabitTracker
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+Person(guest, "Гість", "Реєструється та входить")
+Person(user, "Зареєстрований користувач", "Відстежує звички")
+System_Ext(notificationService, "Сервіс сповіщень", "Зовнішній API доставки нагадувань")
+
+System_Boundary(habitTracker, "HabitTracker") {
+  Container(browser, "Клієнтський вебінтерфейс", "HTML, CSS, JavaScript у браузері", "Інтерфейс користувача")
+  Container(webServer, "Вебсервер", "Nginx", "HTTPS, статичні файли та reverse proxy")
+  Container(app, "Сервер застосунку", "Java 21, Spring Boot, Thymeleaf", "Модульний моноліт: користувачі, звички, прогрес, нагадування, аналітика")
+  ContainerDb(db, "База даних", "MySQL 8", "Користувачі, звички, виконання, нагадування, цілі")
+}
+
+Rel(guest, browser, "Використовує")
+Rel(user, browser, "Керує звичками")
+Rel(browser, webServer, "Завантажує сторінки та надсилає запити", "HTTPS")
+Rel(webServer, app, "Передає запити reverse proxy", "HTTP у приватній мережі")
+Rel(app, db, "Читає та зберігає дані", "MySQL / TCP 3306")
+Rel(app, notificationService, "Замовляє доставку нагадувань", "HTTPS / REST")
+
+SHOW_LEGEND()
+@enduml

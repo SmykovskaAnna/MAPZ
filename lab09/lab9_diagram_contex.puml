@@ -1,0 +1,17 @@
+@startuml
+!include <C4/C4_Context>
+title Діаграма контексту HabitTracker
+LAYOUT_TOP_DOWN()
+HIDE_STEREOTYPE()
+
+Person(guest, "Гість", "Переглядає публічну інформацію, реєструється та входить")
+Person(user, "Зареєстрований користувач", "Створює звички, фіксує виконання, переглядає прогрес")
+System(habitTracker, "HabitTracker", "Вебзастосунок для формування та відстеження звичок")
+System_Ext(notificationService, "Сервіс сповіщень", "Доставляє нагадування на пристрої користувачів")
+
+Rel(guest, habitTracker, "Реєструється та входить")
+Rel(user, habitTracker, "Керує звичками, записами й цілями")
+Rel(habitTracker, notificationService, "Надсилає нагадування", "HTTPS / REST")
+
+SHOW_LEGEND()
+@enduml

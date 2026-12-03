@@ -1,0 +1,566 @@
+<?xml version="1.0" encoding="utf-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_HabitTracker" targetNamespace="https://habittracker.example/lab10" exporter="HabitTracker Lab 10" exporterVersion="1.0">
+  <bpmn:message id="Message_Create" name="Запит на створення звички"/>
+  <bpmn:message id="Message_Correction" name="Виправлена форма"/>
+  <bpmn:message id="Message_AskCorrection" name="Потрібно виправити форму"/>
+  <bpmn:message id="Message_Failure" name="Не вдалося створити звичку"/>
+  <bpmn:message id="Message_Timeout" name="Час очікування виправлення вичерпано"/>
+  <bpmn:message id="Message_Success_NoReminder" name="Звичку створено"/>
+  <bpmn:message id="Message_RegisterReminder" name="Зареєструвати нагадування"/>
+  <bpmn:message id="Message_ReminderConfirmation" name="Нагадування зареєстровано"/>
+  <bpmn:message id="Message_Success_Reminder" name="Звичку створено, нагадування активне"/>
+  <bpmn:collaboration id="Collaboration_HabitTracker">
+    <bpmn:participant id="Participant_User" name="Користувач"/>
+    <bpmn:participant id="Participant_HabitTracker" name="HabitTracker" processRef="Process_HabitTracker"/>
+    <bpmn:participant id="Participant_Notifications" name="Сервіс сповіщень" processRef="Process_Notifications"/>
+    <bpmn:messageFlow id="MF_Create" name="Надіслати запит на створення" sourceRef="Participant_User" targetRef="Start_Create" messageRef="Message_Create"/>
+    <bpmn:messageFlow id="MF_AskCorrection" name="Попросити виправити форму" sourceRef="Ask_Correction" targetRef="Participant_User" messageRef="Message_AskCorrection"/>
+    <bpmn:messageFlow id="MF_Corrected" name="Надіслати виправлену форму" sourceRef="Participant_User" targetRef="Catch_Corrected" messageRef="Message_Correction"/>
+    <bpmn:messageFlow id="MF_Failure" name="Повідомити про помилку" sourceRef="Send_Failure" targetRef="Participant_User" messageRef="Message_Failure"/>
+    <bpmn:messageFlow id="MF_Timeout" name="Повідомити про завершення очікування" sourceRef="End_Timeout" targetRef="Participant_User" messageRef="Message_Timeout"/>
+    <bpmn:messageFlow id="MF_Success_NoReminder" name="Підтвердити створення" sourceRef="End_Success_NoReminder" targetRef="Participant_User" messageRef="Message_Success_NoReminder"/>
+    <bpmn:messageFlow id="MF_Register" name="Запит на реєстрацію нагадування" sourceRef="Send_RegisterReminder" targetRef="Notify_Start" messageRef="Message_RegisterReminder"/>
+    <bpmn:messageFlow id="MF_Confirmation" name="Підтвердження реєстрації" sourceRef="Notify_SendConfirmation" targetRef="Catch_Confirmation" messageRef="Message_ReminderConfirmation"/>
+    <bpmn:messageFlow id="MF_Success_Reminder" name="Підтвердити створення і нагадування" sourceRef="End_Success_Reminder" targetRef="Participant_User" messageRef="Message_Success_Reminder"/>
+  </bpmn:collaboration>
+  <bpmn:process id="Process_HabitTracker" name="Створити звичку" isExecutable="false">
+    <bpmn:laneSet id="LaneSet_HabitTracker">
+      <bpmn:lane id="Lane_UI" name="Вебінтерфейс">
+        <bpmn:flowNodeRef>Start_Create</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>User_FillForm</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Ask_Correction</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Send_Failure</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_Corrected</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Server" name="Сервер застосунку">
+        <bpmn:flowNodeRef>Validate_Form</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>XOR_Valid</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Increment_Attempts</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>XOR_Retry</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Wait_Correction</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_Timeout</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Expire_Draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Timeout</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Failure</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Save_Draft</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Activate_Habit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>XOR_Reminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>AND_Split</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Update_List_NoReminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Success_NoReminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Update_List_Reminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Send_RegisterReminder</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Wait_Confirmation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_Confirmation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Catch_NotifyTimeout</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Mark_ReminderPending</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>AND_Join</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Success_Reminder</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Start_Create" name="Отримано запит на створення">
+      <bpmn:messageEventDefinition messageRef="Message_Create"/>
+      <bpmn:outgoing>Flow_01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="User_FillForm" name="Заповнити форму звички">
+      <bpmn:incoming>Flow_01</bpmn:incoming>
+      <bpmn:outgoing>Flow_02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Validate_Form" name="Перевірити назву, періодичність і дані нагадування">
+      <bpmn:incoming>Flow_02</bpmn:incoming>
+      <bpmn:outgoing>Flow_03</bpmn:outgoing>
+      <bpmn:incoming>Flow_07</bpmn:incoming>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="XOR_Valid" name="Дані коректні?" gatewayDirection="Diverging" default="Flow_Invalid">
+      <bpmn:incoming>Flow_03</bpmn:incoming>
+      <bpmn:outgoing>Flow_Valid</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Invalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Increment_Attempts" name="Збільшити лічильник помилок">
+      <bpmn:incoming>Flow_Invalid</bpmn:incoming>
+      <bpmn:outgoing>Flow_04</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="XOR_Retry" name="Спроби &lt; 3?" gatewayDirection="Diverging" default="Flow_TooMany">
+      <bpmn:incoming>Flow_04</bpmn:incoming>
+      <bpmn:outgoing>Flow_Retry</bpmn:outgoing>
+      <bpmn:outgoing>Flow_TooMany</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="Ask_Correction" name="Надіслати запит на виправлення" messageRef="Message_AskCorrection">
+      <bpmn:incoming>Flow_Retry</bpmn:incoming>
+      <bpmn:outgoing>Flow_06</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:eventBasedGateway id="Wait_Correction" name="Очікувати виправлення або тайм-аут" eventGatewayType="Exclusive" instantiate="false">
+      <bpmn:incoming>Flow_06</bpmn:incoming>
+      <bpmn:outgoing>Flow_Corrected</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Timeout</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Catch_Corrected" name="Отримано виправлену форму">
+      <bpmn:messageEventDefinition messageRef="Message_Correction"/>
+      <bpmn:incoming>Flow_Corrected</bpmn:incoming>
+      <bpmn:outgoing>Flow_07</bpmn:outgoing>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Catch_Timeout" name="Минуло 15 хвилин">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT15M</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+      <bpmn:incoming>Flow_Timeout</bpmn:incoming>
+      <bpmn:outgoing>Flow_08</bpmn:outgoing>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Expire_Draft" name="Закрити незавершене створення">
+      <bpmn:incoming>Flow_08</bpmn:incoming>
+      <bpmn:outgoing>Flow_09</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Timeout" name="Час очікування вичерпано">
+      <bpmn:messageEventDefinition messageRef="Message_Timeout"/>
+      <bpmn:incoming>Flow_09</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sendTask id="Send_Failure" name="Надіслати помилку створення" messageRef="Message_Failure">
+      <bpmn:incoming>Flow_TooMany</bpmn:incoming>
+      <bpmn:outgoing>Flow_05</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="End_Failure" name="Створення відхилено">
+      <bpmn:messageEventDefinition messageRef="Message_Failure"/>
+      <bpmn:incoming>Flow_05</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Save_Draft" name="Зберегти звичку як чернетку">
+      <bpmn:incoming>Flow_Valid</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Activate_Habit" name="Активувати звичку після перевірки">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="XOR_Reminder" name="Нагадування налаштовано?" gatewayDirection="Diverging" default="Flow_NoReminder">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_NoReminder</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Reminder</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Update_List_NoReminder" name="Оновити список звичок">
+      <bpmn:incoming>Flow_NoReminder</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Success_NoReminder" name="Звичку створено">
+      <bpmn:messageEventDefinition messageRef="Message_Success_NoReminder"/>
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:parallelGateway id="AND_Split" name="Паралельна обробка" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_Reminder</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Update_List_Reminder" name="Оновити список звичок">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="Send_RegisterReminder" name="Надіслати запит на реєстрацію нагадування" messageRef="Message_RegisterReminder">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:eventBasedGateway id="Wait_Confirmation" name="Очікувати підтвердження або тайм-аут" eventGatewayType="Exclusive" instantiate="false">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_Confirmation</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NotifyTimeout</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="Catch_Confirmation" name="Отримано підтвердження">
+      <bpmn:messageEventDefinition messageRef="Message_ReminderConfirmation"/>
+      <bpmn:incoming>Flow_Confirmation</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="Catch_NotifyTimeout" name="Минуло 30 секунд">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT30S</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+      <bpmn:incoming>Flow_NotifyTimeout</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Mark_ReminderPending" name="Позначити нагадування як очікує повтору">
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="AND_Join" name="Синхронізація" gatewayDirection="Converging">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:endEvent id="End_Success_Reminder" name="Звичку створено, нагадування налаштовано або очікує повтору">
+      <bpmn:messageEventDefinition messageRef="Message_Success_Reminder"/>
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="Start_Create" targetRef="User_FillForm"/>
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="User_FillForm" targetRef="Validate_Form"/>
+    <bpmn:sequenceFlow id="Flow_03" sourceRef="Validate_Form" targetRef="XOR_Valid"/>
+    <bpmn:sequenceFlow id="Flow_Valid" sourceRef="XOR_Valid" targetRef="Save_Draft" name="так: валідні дані">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${isValid}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Invalid" sourceRef="XOR_Valid" targetRef="Increment_Attempts" name="ні: помилки"/>
+    <bpmn:sequenceFlow id="Flow_04" sourceRef="Increment_Attempts" targetRef="XOR_Retry"/>
+    <bpmn:sequenceFlow id="Flow_Retry" sourceRef="XOR_Retry" targetRef="Ask_Correction" name="так: дозволена спроба">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${attempts &lt; 3}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_TooMany" sourceRef="XOR_Retry" targetRef="Send_Failure" name="ні: ліміт вичерпано"/>
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="Send_Failure" targetRef="End_Failure"/>
+    <bpmn:sequenceFlow id="Flow_06" sourceRef="Ask_Correction" targetRef="Wait_Correction"/>
+    <bpmn:sequenceFlow id="Flow_Corrected" sourceRef="Wait_Correction" targetRef="Catch_Corrected" name="повідомлення"/>
+    <bpmn:sequenceFlow id="Flow_Timeout" sourceRef="Wait_Correction" targetRef="Catch_Timeout" name="таймер"/>
+    <bpmn:sequenceFlow id="Flow_07" sourceRef="Catch_Corrected" targetRef="Validate_Form"/>
+    <bpmn:sequenceFlow id="Flow_08" sourceRef="Catch_Timeout" targetRef="Expire_Draft"/>
+    <bpmn:sequenceFlow id="Flow_09" sourceRef="Expire_Draft" targetRef="End_Timeout"/>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Save_Draft" targetRef="Activate_Habit"/>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Activate_Habit" targetRef="XOR_Reminder"/>
+    <bpmn:sequenceFlow id="Flow_NoReminder" sourceRef="XOR_Reminder" targetRef="Update_List_NoReminder" name="ні: без нагадування"/>
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Update_List_NoReminder" targetRef="End_Success_NoReminder"/>
+    <bpmn:sequenceFlow id="Flow_Reminder" sourceRef="XOR_Reminder" targetRef="AND_Split" name="так: нагадування">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${reminderConfigured}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="AND_Split" targetRef="Update_List_Reminder"/>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Update_List_Reminder" targetRef="AND_Join"/>
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="AND_Split" targetRef="Send_RegisterReminder"/>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Send_RegisterReminder" targetRef="Wait_Confirmation"/>
+    <bpmn:sequenceFlow id="Flow_Confirmation" sourceRef="Wait_Confirmation" targetRef="Catch_Confirmation" name="повідомлення"/>
+    <bpmn:sequenceFlow id="Flow_NotifyTimeout" sourceRef="Wait_Confirmation" targetRef="Catch_NotifyTimeout" name="таймер"/>
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Catch_Confirmation" targetRef="AND_Join"/>
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Catch_NotifyTimeout" targetRef="Mark_ReminderPending"/>
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Mark_ReminderPending" targetRef="AND_Join"/>
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="AND_Join" targetRef="End_Success_Reminder"/>
+  </bpmn:process>
+  <bpmn:process id="Process_Notifications" name="Зареєструвати нагадування" isExecutable="false">
+    <bpmn:startEvent id="Notify_Start" name="Запит отримано">
+      <bpmn:messageEventDefinition messageRef="Message_RegisterReminder"/>
+      <bpmn:outgoing>N_Flow1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Notify_Register" name="Зареєструвати розклад нагадування">
+      <bpmn:incoming>N_Flow1</bpmn:incoming>
+      <bpmn:outgoing>N_Flow2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="Notify_SendConfirmation" name="Надіслати підтвердження" messageRef="Message_ReminderConfirmation">
+      <bpmn:incoming>N_Flow2</bpmn:incoming>
+      <bpmn:outgoing>N_Flow3</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="Notify_End" name="Нагадування зареєстровано">
+      <bpmn:incoming>N_Flow3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="N_Flow1" sourceRef="Notify_Start" targetRef="Notify_Register"/>
+    <bpmn:sequenceFlow id="N_Flow2" sourceRef="Notify_Register" targetRef="Notify_SendConfirmation"/>
+    <bpmn:sequenceFlow id="N_Flow3" sourceRef="Notify_SendConfirmation" targetRef="Notify_End"/>
+    <bpmn:laneSet id="LaneSet_Notifications">
+      <bpmn:lane id="Lane_Notify" name="Сервіс сповіщень">
+        <bpmn:flowNodeRef>Notify_Start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Notify_Register</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Notify_SendConfirmation</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Notify_End</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_HabitTracker">
+    <bpmndi:BPMNPlane id="BPMNPlane_HabitTracker" bpmnElement="Collaboration_HabitTracker">
+      <bpmndi:BPMNShape id="Participant_User_di" bpmnElement="Participant_User" isHorizontal="true">
+        <dc:Bounds x="20" y="20" width="2230" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_HabitTracker_di" bpmnElement="Participant_HabitTracker" isHorizontal="true">
+        <dc:Bounds x="20" y="130" width="2230" height="700"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Notifications_di" bpmnElement="Participant_Notifications" isHorizontal="true">
+        <dc:Bounds x="20" y="870" width="2230" height="160"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_UI_di" bpmnElement="Lane_UI" isHorizontal="true">
+        <dc:Bounds x="20" y="130" width="2230" height="180"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Server_di" bpmnElement="Lane_Server" isHorizontal="true">
+        <dc:Bounds x="20" y="310" width="2230" height="520"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Notify_di" bpmnElement="Lane_Notify" isHorizontal="true">
+        <dc:Bounds x="20" y="870" width="2230" height="160"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Create_di" bpmnElement="Start_Create">
+        <dc:Bounds x="75" y="205" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="User_FillForm_di" bpmnElement="User_FillForm">
+        <dc:Bounds x="165" y="185" width="145" height="75"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Validate_Form_di" bpmnElement="Validate_Form">
+        <dc:Bounds x="360" y="380" width="170" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="XOR_Valid_di" bpmnElement="XOR_Valid">
+        <dc:Bounds x="580" y="395" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Increment_Attempts_di" bpmnElement="Increment_Attempts">
+        <dc:Bounds x="680" y="380" width="170" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="XOR_Retry_di" bpmnElement="XOR_Retry">
+        <dc:Bounds x="890" y="395" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ask_Correction_di" bpmnElement="Ask_Correction">
+        <dc:Bounds x="980" y="380" width="170" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Wait_Correction_di" bpmnElement="Wait_Correction">
+        <dc:Bounds x="1195" y="395" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_Corrected_di" bpmnElement="Catch_Corrected">
+        <dc:Bounds x="1305" y="380" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_Timeout_di" bpmnElement="Catch_Timeout">
+        <dc:Bounds x="1305" y="485" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Expire_Draft_di" bpmnElement="Expire_Draft">
+        <dc:Bounds x="1400" y="465" width="160" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Timeout_di" bpmnElement="End_Timeout">
+        <dc:Bounds x="1610" y="487" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Send_Failure_di" bpmnElement="Send_Failure">
+        <dc:Bounds x="980" y="555" width="170" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Failure_di" bpmnElement="End_Failure">
+        <dc:Bounds x="1195" y="577" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Save_Draft_di" bpmnElement="Save_Draft">
+        <dc:Bounds x="680" y="640" width="170" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activate_Habit_di" bpmnElement="Activate_Habit">
+        <dc:Bounds x="890" y="640" width="170" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="XOR_Reminder_di" bpmnElement="XOR_Reminder">
+        <dc:Bounds x="1100" y="655" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Update_List_NoReminder_di" bpmnElement="Update_List_NoReminder">
+        <dc:Bounds x="1210" y="560" width="180" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Success_NoReminder_di" bpmnElement="End_Success_NoReminder">
+        <dc:Bounds x="1440" y="582" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AND_Split_di" bpmnElement="AND_Split">
+        <dc:Bounds x="1210" y="695" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Update_List_Reminder_di" bpmnElement="Update_List_Reminder">
+        <dc:Bounds x="1320" y="625" width="180" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Send_RegisterReminder_di" bpmnElement="Send_RegisterReminder">
+        <dc:Bounds x="1320" y="735" width="180" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Wait_Confirmation_di" bpmnElement="Wait_Confirmation">
+        <dc:Bounds x="1530" y="750" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_Confirmation_di" bpmnElement="Catch_Confirmation">
+        <dc:Bounds x="1640" y="710" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_NotifyTimeout_di" bpmnElement="Catch_NotifyTimeout">
+        <dc:Bounds x="1640" y="790" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Mark_ReminderPending_di" bpmnElement="Mark_ReminderPending">
+        <dc:Bounds x="1735" y="770" width="180" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AND_Join_di" bpmnElement="AND_Join">
+        <dc:Bounds x="1955" y="715" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Success_Reminder_di" bpmnElement="End_Success_Reminder">
+        <dc:Bounds x="2080" y="722" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Notify_Start_di" bpmnElement="Notify_Start">
+        <dc:Bounds x="1340" y="932" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Notify_Register_di" bpmnElement="Notify_Register">
+        <dc:Bounds x="1450" y="910" width="180" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Notify_SendConfirmation_di" bpmnElement="Notify_SendConfirmation">
+        <dc:Bounds x="1680" y="910" width="180" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Notify_End_di" bpmnElement="Notify_End">
+        <dc:Bounds x="1940" y="932" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_01_di" bpmnElement="Flow_01">
+        <di:waypoint x="111" y="223"/>
+        <di:waypoint x="165" y="223"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_02_di" bpmnElement="Flow_02">
+        <di:waypoint x="310" y="223"/>
+        <di:waypoint x="335" y="223"/>
+        <di:waypoint x="335" y="420"/>
+        <di:waypoint x="360" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_03_di" bpmnElement="Flow_03">
+        <di:waypoint x="530" y="420"/>
+        <di:waypoint x="580" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Valid_di" bpmnElement="Flow_Valid">
+        <di:waypoint x="605" y="395"/>
+        <di:waypoint x="605" y="345"/>
+        <di:waypoint x="760" y="345"/>
+        <di:waypoint x="760" y="640"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Invalid_di" bpmnElement="Flow_Invalid">
+        <di:waypoint x="630" y="420"/>
+        <di:waypoint x="680" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_04_di" bpmnElement="Flow_04">
+        <di:waypoint x="850" y="420"/>
+        <di:waypoint x="890" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Retry_di" bpmnElement="Flow_Retry">
+        <di:waypoint x="940" y="420"/>
+        <di:waypoint x="980" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TooMany_di" bpmnElement="Flow_TooMany">
+        <di:waypoint x="915" y="445"/>
+        <di:waypoint x="915" y="595"/>
+        <di:waypoint x="980" y="595"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05_di" bpmnElement="Flow_05">
+        <di:waypoint x="1150" y="595"/>
+        <di:waypoint x="1195" y="595"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_06_di" bpmnElement="Flow_06">
+        <di:waypoint x="1150" y="420"/>
+        <di:waypoint x="1195" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Corrected_di" bpmnElement="Flow_Corrected">
+        <di:waypoint x="1245" y="420"/>
+        <di:waypoint x="1305" y="398"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Timeout_di" bpmnElement="Flow_Timeout">
+        <di:waypoint x="1220" y="445"/>
+        <di:waypoint x="1220" y="503"/>
+        <di:waypoint x="1305" y="503"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_07_di" bpmnElement="Flow_07">
+        <di:waypoint x="1323" y="380"/>
+        <di:waypoint x="345" y="380"/>
+        <di:waypoint x="345" y="420"/>
+        <di:waypoint x="360" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_08_di" bpmnElement="Flow_08">
+        <di:waypoint x="1341" y="503"/>
+        <di:waypoint x="1400" y="505"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_09_di" bpmnElement="Flow_09">
+        <di:waypoint x="1560" y="505"/>
+        <di:waypoint x="1610" y="505"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="850" y="680"/>
+        <di:waypoint x="890" y="680"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1060" y="680"/>
+        <di:waypoint x="1100" y="680"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NoReminder_di" bpmnElement="Flow_NoReminder">
+        <di:waypoint x="1125" y="655"/>
+        <di:waypoint x="1125" y="600"/>
+        <di:waypoint x="1210" y="600"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="1390" y="600"/>
+        <di:waypoint x="1440" y="600"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Reminder_di" bpmnElement="Flow_Reminder">
+        <di:waypoint x="1150" y="680"/>
+        <di:waypoint x="1180" y="680"/>
+        <di:waypoint x="1180" y="720"/>
+        <di:waypoint x="1210" y="720"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1235" y="695"/>
+        <di:waypoint x="1260" y="695"/>
+        <di:waypoint x="1260" y="665"/>
+        <di:waypoint x="1320" y="665"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1500" y="665"/>
+        <di:waypoint x="1900" y="665"/>
+        <di:waypoint x="1980" y="715"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1235" y="745"/>
+        <di:waypoint x="1260" y="775"/>
+        <di:waypoint x="1320" y="775"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="1500" y="775"/>
+        <di:waypoint x="1530" y="775"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Confirmation_di" bpmnElement="Flow_Confirmation">
+        <di:waypoint x="1580" y="750"/>
+        <di:waypoint x="1640" y="728"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NotifyTimeout_di" bpmnElement="Flow_NotifyTimeout">
+        <di:waypoint x="1555" y="800"/>
+        <di:waypoint x="1640" y="808"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="1676" y="710"/>
+        <di:waypoint x="1900" y="710"/>
+        <di:waypoint x="1955" y="740"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="1676" y="808"/>
+        <di:waypoint x="1735" y="810"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="1915" y="810"/>
+        <di:waypoint x="1980" y="765"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="2005" y="740"/>
+        <di:waypoint x="2080" y="740"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="N_Flow1_di" bpmnElement="N_Flow1">
+        <di:waypoint x="1376" y="950"/>
+        <di:waypoint x="1450" y="950"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="N_Flow2_di" bpmnElement="N_Flow2">
+        <di:waypoint x="1630" y="950"/>
+        <di:waypoint x="1680" y="950"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="N_Flow3_di" bpmnElement="N_Flow3">
+        <di:waypoint x="1860" y="950"/>
+        <di:waypoint x="1940" y="950"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Create_di" bpmnElement="MF_Create">
+        <di:waypoint x="20" y="60"/>
+        <di:waypoint x="93" y="60"/>
+        <di:waypoint x="93" y="205"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_AskCorrection_di" bpmnElement="MF_AskCorrection">
+        <di:waypoint x="1065" y="380"/>
+        <di:waypoint x="1065" y="90"/>
+        <di:waypoint x="20" y="60"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Corrected_di" bpmnElement="MF_Corrected">
+        <di:waypoint x="20" y="60"/>
+        <di:waypoint x="1323" y="60"/>
+        <di:waypoint x="1323" y="380"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Failure_di" bpmnElement="MF_Failure">
+        <di:waypoint x="1065" y="555"/>
+        <di:waypoint x="1065" y="60"/>
+        <di:waypoint x="20" y="60"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Timeout_di" bpmnElement="MF_Timeout">
+        <di:waypoint x="1628" y="505"/>
+        <di:waypoint x="1628" y="70"/>
+        <di:waypoint x="20" y="60"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Success_NoReminder_di" bpmnElement="MF_Success_NoReminder">
+        <di:waypoint x="1458" y="582"/>
+        <di:waypoint x="1458" y="60"/>
+        <di:waypoint x="20" y="60"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Register_di" bpmnElement="MF_Register">
+        <di:waypoint x="1410" y="815"/>
+        <di:waypoint x="1410" y="932"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Confirmation_di" bpmnElement="MF_Confirmation">
+        <di:waypoint x="1790" y="910"/>
+        <di:waypoint x="1790" y="850"/>
+        <di:waypoint x="1658" y="850"/>
+        <di:waypoint x="1658" y="746"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Success_Reminder_di" bpmnElement="MF_Success_Reminder">
+        <di:waypoint x="2098" y="722"/>
+        <di:waypoint x="2098" y="60"/>
+        <di:waypoint x="20" y="60"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
